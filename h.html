@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flappy Mario Jump</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(to bottom, #87CEEB, #98FB98);
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+        canvas {
+            border: 2px solid #333;
+            background: #FFF;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+        }
+        #score {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            font-size: 24px;
+            color: #FFF;
+            text-shadow: 2px 2px #000;
+        }
+        #gameOver {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            color: #FFF;
+            font-size: 32px;
+            display: none;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 18px;
+            background: #FF4500;
+            color: #FFF;
+            border: none;
+            cursor: pointer;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div id="score">Score: 0</div>
+    <canvas id="gameCanvas" width="400" height="600"></canvas>
+    <div id="gameOver">
+        Game Over!<br>
+        <button onclick="restartGame()">Restart</button>
+    </div>
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreEl = document.getElementById('score');
+        const gameOverEl = document.getElementById('gameOver');
+
+        let bird = { x: 50, y: 300, vy: 0, width: 30, height: 30 };
+        let pipes = [];
+        let score = 0;
+        let gameRunning = true;
+        const gravity = 0.6;
+        const jump = -12;
+        const pipeWidth = 60;
+        const pipeGap = 150;
+
+        // Simple sound effects (Web Audio API)
+        function playSound(frequency, duration) {
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            oscillator.frequency.value = frequency;
+            oscillator.type = 'square';
+            gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            oscillator.start();
+            oscillator.stop(audioCtx.currentTime + duration);
+        }
+
+        function drawBird() {
+            ctx.fillStyle = '#FF0000'; // Red hat
+            ctx.fillRect(bird.x, bird.y, bird.width, 10);
+            ctx.fillStyle = '#FFFF00'; // Yellow face
+            ctx.fillRect(bird.x, bird.y + 10, bird.width, 20);
+            ctx.fillStyle = '#000000'; // Mustache
+            ctx.fillRect(bird.x + 5, bird.y + 20, 20, 5);
+        }
+
+        function drawPipe(pipe) {
+            ctx.fillStyle = '#228B22'; // Green pipes
+            ctx.fillRect(pipe.x, 0, pipeWidth, pipe.top);
+            ctx.fillRect(pipe.x, pipe.bottom, pipeWidth, canvas.height - pipe.bottom);
+        }
+
+        function update() {
+            if (!gameRunning) return;
+
+            bird.vy += gravity;
+            bird.y += bird.vy;
+
+            // Add pipes
+            if (pipes.length === 0 || pipes[pipes.length - 1].x < canvas.width - 200) {
+                const topHeight = Math.random() * (canvas.height - pipeGap - 50) + 50;
+                pipes.push({ x: canvas.width, top: topHeight, bottom: topHeight + pipeGap });
+            }
+
+            // Move pipes
+            pipes.forEach(pipe => pipe.x -= 3);
+
+            // Remove off-screen pipes
+            pipes = pipes.filter(pipe => pipe.x > -pipeWidth);
+
+            // Check collisions
+            pipes.forEach(pipe => {
+                if (bird.x < pipe.x + pipeWidth && bird.x + bird.width > pipe.x &&
+                    (bird.y < pipe.top || bird.y + bird.height > pipe.bottom)) {
+                    gameOver();
+                }
+            });
+
+            // Ground and ceiling collision
+            if (bird.y + bird.height > canvas.height || bird.y < 0) {
+                gameOver();
+            }
+
+            // Score
+            pipes.forEach(pipe => {
+                if (pipe.x + pipeWidth < bird.x && !pipe.scored) {
+                    score++;
+                    pipe.scored = true;
+                    playSound(800, 0.1); // Score sound
+                }
+            });
+
+            scoreEl.textContent = `Score: ${score}`;
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawBird();
+            pipes.forEach(drawPipe);
+        }
+
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function gameOver() {
+            gameRunning = false;
+            gameOverEl.style.display = 'block';
+            playSound(200, 0.5); // Game over sound
+        }
+
+        function restartGame() {
+            bird.y = 300;
+            bird.vy = 0;
+            pipes = [];
+            score = 0;
+            gameRunning = true;
+            gameOverEl.style.display = 'none';
+        }
+
+        // Controls
+        canvas.addEventListener('click', () => {
+            if (gameRunning) {
+                bird.vy = jump;
+                playSound(600, 0.1); // Jump sound
+            }
+        });
+
+        gameLoop();
+    </script>
+</body>
+</html>
